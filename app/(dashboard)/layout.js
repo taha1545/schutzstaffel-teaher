@@ -24,7 +24,6 @@ export default function DashboardLayout({ children }) {
                 <div className="font-semibold tracking-tight text-foreground">Dashboard</div>
               </div>
             </div>
-            <ThemeToggle />
           </header>
 
           <main className="relative z-10 flex-1 p-4 md:p-6">

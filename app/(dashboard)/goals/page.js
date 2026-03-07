@@ -25,30 +25,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-const domainColors = {
-  "Language Arts": "bg-primary/20 text-primary border-primary/30",
-  Mathematics: "bg-green-900/30 text-green-400 border-green-500/30",
-  Science: "bg-purple-900/30 text-purple-400 border-purple-500/30",
-  Writing: "bg-orange-900/30 text-orange-400 border-orange-500/30",
-  History: "bg-destructive/20 text-destructive border-destructive/30",
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+
+const DOMAINS = [
+  'Frontend', 'Backend', 'Full Stack', 'DevOps', 'Cybersecurity', 'Networking',
+  'Cloud Computing', 'Artificial Intelligence', 'Data Science', 'Mobile Development',
+  'Game Development', 'Blockchain', 'Embedded Systems', 'UI/UX Design',
+  'Database Engineering', 'Software Architecture', 'Testing & QA',
+  'System Administration', 'Tech Stack'
+]
+
+const statusColors = {
+  "In-Progress": "bg-amber-500/10 text-amber-600 border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  "Completed": "bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30",
 }
 
 export default function GoalsPage() {
-  // State
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
   const [teacherId, setTeacherId] = useState(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pagination, setPagination] = useState({ total: 0, pages: 1, limit: 15 })
 
-  // Modals
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false)
+  // Modal States
+  const [activeModal, setActiveModal] = useState(null)
   const [selectedGoal, setSelectedGoal] = useState(null)
 
-  // Forms
-  const [goalForm, setGoalForm] = useState({ name: "", description: "", domain: "", duration: "" })
+  // Form State
+  const [goalForm, setGoalForm] = useState({ name: "", description: "", domain: "", duration: "", status: "In-Progress" })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState({ text: "", type: "info" })
 
@@ -57,217 +67,126 @@ export default function GoalsPage() {
     setTimeout(() => setMessage({ text: "", type: "info" }), 4000)
   }
 
-  // Fetch teacher and goals
-  useEffect(() => {
-    const fetchTeacherAndGoals = async () => {
-      try {
-        setLoading(true)
-        // Get current teacher
-        const teacherData = await getTeacher()
-        const teacher = teacherData.teacher;
-        setTeacherId(teacher.id)
+  const fetchGoalsData = async (tid, page) => {
+    try {
+      const data = await getGoalsByTeacher(tid, page)
+      setGoals(data.goals || data.data || [])
+      if (data.pagination) setPagination(data.pagination)
+    } catch (err) {
+      notify("Failed to sync goals", "error")
+    }
+  }
 
-        // Get goals by teacher
-        const goalsData = await getGoalsByTeacher(teacher.id, currentPage)
-        setGoals(goalsData.goals || goalsData.data || [])
-        if (goalsData.pagination) setPagination(goalsData.pagination)
+  useEffect(() => {
+    const init = async () => {
+      setLoading(true)
+      try {
+        const { teacher } = await getTeacher()
+        setTeacherId(teacher.id)
+        await fetchGoalsData(teacher.id, currentPage)
       } catch (err) {
-        console.error("Failed to fetch data:", err)
-        notify("Failed to load goals", "error")
+        notify("Could not load teacher profile", "error")
       } finally {
         setLoading(false)
       }
     }
-    fetchTeacherAndGoals()
+    init()
   }, [currentPage])
 
-  const handleCreateGoal = async () => {
-    if (!goalForm.name || !goalForm.description || !goalForm.domain || goalForm.duration === "" || goalForm.duration === null || goalForm.duration === undefined) {
-      return notify("All fields are required", "error")
+  const handleSave = async () => {
+    if (!goalForm.name || !goalForm.domain || !goalForm.duration) {
+      return notify("Please fill in all required fields", "error")
     }
+
     setIsSubmitting(true)
     try {
-      const durationInt = parseInt(goalForm.duration, 10)
-      if (Number.isNaN(durationInt) || durationInt <= 0) {
-        notify("Duration must be a positive integer (months)", "error")
-        setIsSubmitting(false)
-        return
+      const payload = { ...goalForm, duration: parseInt(goalForm.duration, 10) }
+      if (activeModal === 'create') {
+        await createGoal(payload)
+      } else {
+        await updateGoal(selectedGoal.id, payload)
       }
-      const payload = { ...goalForm, duration: durationInt }
-      await createGoal(payload)
-      notify("Goal created successfully!")
-      setIsCreateDialogOpen(false)
-      setGoalForm({ name: "", description: "", domain: "", duration: "" })
-      // Refresh goals
-      const goalsData = await getGoalsByTeacher(teacherId, 1)
-      setGoals(goalsData.goals || goalsData.data || [])
-      if (goalsData.pagination) setPagination(goalsData.pagination)
-      setCurrentPage(1)
+      notify(`Goal successfully ${activeModal === 'create' ? 'created' : 'updated'}`)
+      setActiveModal(null)
+      fetchGoalsData(teacherId, currentPage)
     } catch (err) {
-      console.error("Create error:", err)
-      notify(err?.response?.data?.message || "Failed to create goal", "error")
+      notify(err?.response?.data?.message || "Operation failed", "error")
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  const handleUpdateGoal = async () => {
-    if (!goalForm.name || !goalForm.description || !goalForm.domain || goalForm.duration === "" || goalForm.duration === null || goalForm.duration === undefined) {
-      return notify("All fields are required", "error")
-    }
-    setIsSubmitting(true)
-    try {
-      const durationInt = parseInt(goalForm.duration, 10)
-      if (Number.isNaN(durationInt) || durationInt <= 0) {
-        notify("Duration must be a positive integer (months)", "error")
-        setIsSubmitting(false)
-        return
-      }
-      const payload = { ...goalForm, duration: durationInt }
-      await updateGoal(selectedGoal.id, payload)
-      notify("Goal updated successfully!")
-      setIsEditDialogOpen(false)
-      setGoalForm({ name: "", description: "", domain: "", duration: "" })
-      // Refresh goals
-      const goalsData = await getGoalsByTeacher(teacherId, currentPage)
-      setGoals(goalsData.goals || goalsData.data || [])
-      if (goalsData.pagination) setPagination(goalsData.pagination)
-    } catch (err) {
-      console.error("Update error:", err)
-      notify(err?.response?.data?.message || "Failed to update goal", "error")
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const handleDeleteGoal = async () => {
+  const handleDelete = async () => {
     setIsSubmitting(true)
     try {
       await deleteGoal(selectedGoal.id)
-      notify("Goal deleted successfully!")
-      setIsDeleteAlertOpen(false)
-      setSelectedGoal(null)
-      // Refresh goals
-      const goalsData = await getGoalsByTeacher(teacherId, currentPage)
-      setGoals(goalsData.goals || goalsData.data || [])
-      if (goalsData.pagination) setPagination(goalsData.pagination)
-    } catch (err) {
-      console.error("Delete error:", err)
-      notify(err?.response?.data?.message || "Failed to delete goal", "error")
+      notify("Goal removed")
+      setActiveModal(null)
+      fetchGoalsData(teacherId, currentPage)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="space-y-6 relative z-10">
+    <div className="max-w-7xl mx-auto space-y-8 p-6">
       {/* Toast Notification */}
       {message.text && (
-        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-full md:w-auto px-4 py-3 rounded-lg shadow-lg border flex items-center gap-3 animate-in fade-in slide-in-from-top backdrop-blur ${message.type === 'error'
-          ? 'bg-destructive/90 border-destructive/30 text-white'
-          : 'bg-primary/90 border-primary/30 text-white'
-          }`}>
-          <span className="text-sm font-medium flex-1">{message.text}</span>
-          <button onClick={() => setMessage({ text: "", type: "" })} className="flex-shrink-0 hover:opacity-70">
-            <X className="size-4" />
-          </button>
+        <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 animate-in fade-in slide-in-from-top-4 backdrop-blur-md ${message.type === 'error' ? 'bg-red-600 text-white border-red-400' : 'bg-zinc-900 text-white border-zinc-700'}`}>
+          <p className="text-sm font-medium">{message.text}</p>
+          <button onClick={() => setMessage({ text: "", type: "" })}><X className="size-4 opacity-70 hover:opacity-100" /></button>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Goals</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage learning goals and track progress
-          </p>
+          <h1 className="text-4xl font-extrabold tracking-tight">Goals</h1>
+          <p className="text-muted-foreground mt-1">Manage technical learning paths and student tasks</p>
         </div>
-        <Button onClick={() => { setGoalForm({ name: "", description: "", domain: "", duration: "" }); setIsCreateDialogOpen(true); }} className="gap-2">
-          <Plus className="size-4" /> Create Goal
+        <Button size="lg" onClick={() => { setGoalForm({ name: "", description: "", domain: "", duration: "", status: "In-Progress" }); setActiveModal('create'); }} className="shadow-lg shadow-primary/20 rounded-xl">
+          <Plus className="mr-2 size-5" /> Create New Goal
         </Button>
       </div>
 
-      {/* Goals Grid */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 className="size-8 animate-spin text-primary mb-2" />
-          <p className="text-sm text-muted-foreground">Loading goals...</p>
-        </div>
-      ) : goals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 rounded-lg border border-border bg-card/50">
-          <Target className="size-12 text-muted-foreground mb-2 opacity-50" />
-          <p className="text-muted-foreground">No goals yet. Create one to get started!</p>
+        <div className="flex flex-col items-center justify-center py-32 space-y-4">
+          <Loader2 className="size-10 animate-spin text-primary opacity-50" />
+          <p className="text-muted-foreground font-medium animate-pulse">Syncing your dashboard...</p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {goals.map((goal, index) => (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {goals.map((goal, idx) => (
             <motion.div
               key={goal.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.1 }}
-              className="group relative overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl p-6 shadow-lg transition-all hover:shadow-xl hover:shadow-black/70 hover:scale-[1.02]"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: idx * 0.05 }}
+              className="group flex flex-col bg-card border rounded-3xl p-6 hover:shadow-2xl hover:shadow-black/5 dark:hover:shadow-white/5 transition-all duration-300"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-50" />
+              <div className="flex items-center justify-between mb-6">
+                <BadgeComponent variant="outline" className={`px-3 py-1 rounded-full ${statusColors[goal.status] || "bg-muted"}`}>
+                  {goal.status}
+                </BadgeComponent>
+                <BadgeComponent variant="secondary" className="bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border">
+                  {goal.domain}
+                </BadgeComponent>
+              </div>
 
-              <div className="relative space-y-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3 flex-1">
-                    <div className="rounded-xl bg-primary/20 p-3 backdrop-blur-sm border border-primary/20">
-                      <Target className="size-6 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold tracking-tight text-foreground truncate">{goal.name}</h3>
-                      <BadgeComponent
-                        className={`mt-2 border ${domainColors[goal.domain] || "bg-muted text-muted-foreground border-border"}`}
-                      >
-                        {goal.domain}
-                      </BadgeComponent>
-                    </div>
-                  </div>
+              <div className="flex-1 space-y-2">
+                <h3 className="text-xl font-bold group-hover:text-primary transition-colors line-clamp-1">{goal.name}</h3>
+                <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed">{goal.description}</p>
+              </div>
+
+              <div className="mt-6 pt-6 border-t flex items-center justify-between text-zinc-500">
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5"><Calendar className="size-4" /> {goal.duration}m</span>
+                  <span className="flex items-center gap-1.5"><Target className="size-4" /> {goal.tasks?.length || 0} Tasks</span>
                 </div>
-
-                <p className="text-sm text-muted-foreground line-clamp-2">
-                  {goal.description}
-                </p>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1">
-                      <Calendar className="size-3" />
-                      <span>{goal.duration} {goal.duration === 1 ? 'month' : 'months'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 border-primary/30 hover:bg-primary/10 hover:border-primary/50 text-foreground"
-                    onClick={() => setSelectedGoal(goal)}
-                  >
-                    <Eye className="mr-1 size-3" />
-                    View
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 border-blue-500/30 hover:bg-blue-500/10 hover:border-blue-500/50 text-blue-500"
-                    onClick={() => { setSelectedGoal(goal); setGoalForm({ name: goal.name, description: goal.description, domain: goal.domain, duration: goal.duration }); setIsEditDialogOpen(true); }}
-                  >
-                    <Edit2 className="mr-1 size-3" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 border-destructive/30 hover:bg-destructive/10 hover:border-destructive/50 text-destructive"
-                    onClick={() => { setSelectedGoal(goal); setIsDeleteAlertOpen(true); }}
-                  >
-                    <Trash2 className="mr-1 size-3" />
-                    Delete
-                  </Button>
+                <div className="flex gap-1">
+                  <Button size="icon" variant="ghost" className="rounded-full hover:bg-primary/10 hover:text-primary" onClick={() => { setSelectedGoal(goal); setActiveModal('view'); }}><Eye className="size-4" /></Button>
+                  <Button size="icon" variant="ghost" className="rounded-full hover:bg-blue-500/10 hover:text-blue-500" onClick={() => { setSelectedGoal(goal); setGoalForm(goal); setActiveModal('edit'); }}><Edit2 className="size-4" /></Button>
+                  <Button size="icon" variant="ghost" className="rounded-full hover:bg-red-500/10 hover:text-red-500" onClick={() => { setSelectedGoal(goal); setActiveModal('delete'); }}><Trash2 className="size-4" /></Button>
                 </div>
               </div>
             </motion.div>
@@ -275,188 +194,113 @@ export default function GoalsPage() {
         </div>
       )}
 
-      {/* Pagination */}
-      {pagination.pages > 1 && (
-        <div className="flex items-center justify-between border-t border-border bg-card/50 rounded-lg p-4">
-          <p className="text-sm text-muted-foreground">
-            Page {currentPage} of {pagination.pages} · {pagination.total} total goals
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === 1 || loading}
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === pagination.pages || loading}
-              onClick={() => setCurrentPage(p => Math.min(pagination.pages, p + 1))}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* View Details Dialog */}
-
-      {/* View Details Dialog */}
-      <Dialog open={!!selectedGoal && !isEditDialogOpen && !isDeleteAlertOpen} onOpenChange={() => setSelectedGoal(null)}>
-        <DialogContent className="max-w-2xl bg-card backdrop-blur-xl border-border">
-          <DialogHeader>
-            <DialogTitle className="text-foreground">{selectedGoal?.name}</DialogTitle>
-            <DialogDescription className="text-muted-foreground">{selectedGoal?.description}</DialogDescription>
+      {/* VIEW MODAL (WITH TASK LIST) */}
+      <Dialog open={activeModal === 'view'} onOpenChange={() => setActiveModal(null)}>
+        <DialogContent className="sm:max-w-[600px] p-0 overflow-hidden rounded-3xl border-none">
+          <DialogHeader className="bg-zinc-950 p-8 text-white">
+            <div className="flex justify-between items-start">
+              <BadgeComponent className="bg-primary hover:bg-primary text-white border-none">{selectedGoal?.domain}</BadgeComponent>
+              <span className="text-zinc-400 text-sm flex items-center gap-1"><Calendar className="size-4" /> {selectedGoal?.duration} Month Plan</span>
+            </div>
+            <DialogTitle className="text-3xl font-bold mt-4 text-left">{selectedGoal?.name}</DialogTitle>
+            <DialogDescription className="text-zinc-400 mt-2 text-sm leading-relaxed text-left">
+              {selectedGoal?.description}
+            </DialogDescription>
           </DialogHeader>
-          {selectedGoal && (
-            <div className="space-y-4 py-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <div className="text-sm font-medium text-muted-foreground">Domain</div>
-                  <BadgeComponent
-                    className={`border ${domainColors[selectedGoal.domain] || "bg-muted text-muted-foreground border-border"}`}
-                  >
-                    {selectedGoal.domain}
-                  </BadgeComponent>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-sm font-medium text-muted-foreground">Duration</div>
-                  <div className="flex items-center gap-1 text-foreground">
-                    <Calendar className="size-4 text-muted-foreground" />
-                    <span>{selectedGoal.duration} {selectedGoal.duration === 1 ? 'month' : 'months'}</span>
+
+          <div className="p-8 bg-card max-h-[400px] overflow-y-auto">
+            <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Milestone Tasks</h4>
+            <div className="space-y-4">
+              {selectedGoal?.tasks?.length > 0 ? selectedGoal.tasks.map((task) => (
+                <div key={task.id} className="flex items-start gap-4 p-4 rounded-2xl border bg-zinc-50 dark:bg-zinc-900/50">
+                  <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 font-bold text-xs">{task.xpPoints}</div>
+                  <div>
+                    <p className="font-bold text-sm">{task.title}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{task.description}</p>
+                    <p className="text-[10px] font-medium text-primary mt-2 uppercase tracking-tight">Deadline: {new Date(task.deadline).toLocaleDateString()}</p>
                   </div>
                 </div>
+              )) : (
+                <div className="text-center py-10 opacity-50 italic text-sm">No tasks assigned to this roadmap yet.</div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* CREATE / EDIT FORM */}
+      <Dialog open={activeModal === 'create' || activeModal === 'edit'} onOpenChange={() => setActiveModal(null)}>
+        <DialogContent className="rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold">{activeModal === 'create' ? 'Launch New Goal' : 'Refine Goal'}</DialogTitle>
+            <DialogDescription>Define the scope and technical domain for this learning goal.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-5 py-4">
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase">Goal Name</Label>
+              <Input placeholder="e.g. Advanced System Design" className="rounded-xl" value={goalForm.name} onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {/* Changed to an Input with a Datalist so it suggests domains but allows custom typing */}
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase">Technical Domain</Label>
+                <Input
+                  list="domains-list"
+                  placeholder="Select or type domain"
+                  className="rounded-xl"
+                  value={goalForm.domain}
+                  onChange={(e) => setGoalForm({ ...goalForm, domain: e.target.value })}
+                />
+                <datalist id="domains-list">
+                  {DOMAINS.map((d) => (
+                    <option key={d} value={d} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-bold uppercase">Status</Label>
+                <Select value={goalForm.status} onValueChange={(val) => setGoalForm({ ...goalForm, status: val })}>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="In-Progress" className="rounded-lg text-amber-500 font-medium">In-Progress</SelectItem>
+                    <SelectItem value="Completed" className="rounded-lg text-emerald-500 font-medium">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
-      {/* Create Goal Dialog */}
-      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create New Goal</DialogTitle>
-            <DialogDescription>Add a new learning goal for your students</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Goal Name</Label>
-              <Input
-                placeholder="e.g., Master JavaScript"
-                value={goalForm.name}
-                onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })}
-              />
+              <Label className="text-xs font-bold uppercase">Duration (Months)</Label>
+              <Input type="number" min="1" className="rounded-xl" value={goalForm.duration} onChange={(e) => setGoalForm({ ...goalForm, duration: e.target.value })} />
             </div>
+
             <div className="space-y-2">
-              <Label>Description</Label>
-              <Input
-                placeholder="Brief description of the goal"
-                value={goalForm.description}
-                onChange={(e) => setGoalForm({ ...goalForm, description: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Domain</Label>
-              <Input
-                placeholder="e.g., Networking, Mathematics"
-                value={goalForm.domain}
-                onChange={(e) => setGoalForm({ ...goalForm, domain: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Duration (months)</Label>
-              <Input
-                type="number"
-                min={1}
-                step={1}
-                placeholder="e.g., 2"
-                value={goalForm.duration || ''}
-                onChange={(e) => setGoalForm({ ...goalForm, duration: e.target.value ? parseInt(e.target.value, 10) : '' })}
-              />
+              <Label className="text-xs font-bold uppercase">Overview</Label>
+              <Input placeholder="Describe the outcome..." className="rounded-xl" value={goalForm.description} onChange={(e) => setGoalForm({ ...goalForm, description: e.target.value })} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsCreateDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleCreateGoal} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Create Goal
+            <Button onClick={handleSave} disabled={isSubmitting} className="w-full rounded-xl h-12 text-lg">
+              {isSubmitting ? <Loader2 className="animate-spin" /> : activeModal === 'create' ? 'Create Roadmap' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Edit Goal Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Goal</DialogTitle>
-            <DialogDescription>Update the goal details</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Goal Name</Label>
-              <Input
-                placeholder="e.g., Master JavaScript"
-                value={goalForm.name}
-                onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Input
-                placeholder="Brief description of the goal"
-                value={goalForm.description}
-                onChange={(e) => setGoalForm({ ...goalForm, description: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Domain</Label>
-              <Input
-                placeholder="e.g., Networking, Mathematics"
-                value={goalForm.domain}
-                onChange={(e) => setGoalForm({ ...goalForm, domain: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Duration (months)</Label>
-              <Input
-                type="number"
-                min={1}
-                step={1}
-                placeholder="e.g., 2"
-                value={goalForm.duration || ''}
-                onChange={(e) => setGoalForm({ ...goalForm, duration: e.target.value ? parseInt(e.target.value, 10) : '' })}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleUpdateGoal} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Alert Dialog */}
-      <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
-        <AlertDialogContent>
+      {/* DELETE CONFIRMATION */}
+      <AlertDialog open={activeModal === 'delete'} onOpenChange={() => setActiveModal(null)}>
+        <AlertDialogContent className="rounded-3xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the goal "<b>{selectedGoal?.name}</b>" and all associated tasks.
-            </AlertDialogDescription>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>Deleting <b>{selectedGoal?.name}</b> is permanent. All linked student tasks will be removed.</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex justify-end gap-3">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button variant="destructive" onClick={handleDeleteGoal} disabled={isSubmitting}>
-              {isSubmitting ? "Deleting..." : "Confirm Delete"}
-            </Button>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <Button variant="destructive" className="rounded-xl" onClick={handleDelete} disabled={isSubmitting}>Confirm Delete</Button>
           </div>
         </AlertDialogContent>
       </AlertDialog>

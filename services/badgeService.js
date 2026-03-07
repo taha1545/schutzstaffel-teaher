@@ -21,7 +21,9 @@ export const createBadge = async (formData) => {
 
 // PUT /badges/:id -> updateBadge(id, data)
 export const updateBadge = async (id, data) => {
-    const response = await api.put(`/badges/${id}`, data);
+    const response = await api.put(`/badges/${id}`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
 };
 

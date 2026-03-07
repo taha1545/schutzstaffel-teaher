@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { UserCard } from "./components/UserCard"
 
 export default function UsersPage() {
   //
@@ -373,102 +374,20 @@ export default function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* MODAL: BETTER DETAILS */}
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
         <DialogContent className="max-w-2xl p-0 overflow-hidden">
-          <DialogTitle className="sr-only">Student Details - {userDetails?.user?.fullName}</DialogTitle>
-          {detailsLoading ? (
-            <div className="p-20 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-          ) : userDetails && (
-            <div className="flex flex-col">
-              <div className="bg-primary p-6 text-primary-foreground">
-                <div className="flex items-center gap-4">
-                  <Avatar className="size-16 border-2 border-primary-foreground/20">
-                    <AvatarFallback className="bg-white/20 text-xl">{getInitials(userDetails.user?.fullName)}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <h2 className="text-2xl font-bold">{userDetails.user?.fullName}</h2>
-                    <p className="opacity-80">{userDetails.user?.email}</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-4 mt-6">
-                  <div className="bg-white/10 p-2 rounded-lg text-center">
-                    <Flame className="size-4 mx-auto mb-1 text-orange-400" />
-                    <div className="text-xs opacity-70">Streak</div>
-                    <div className="font-bold">{userDetails.user?.currentStreak} Days</div>
-                  </div>
-                  <div className="bg-white/10 p-2 rounded-lg text-center">
-                    <Trophy className="size-4 mx-auto mb-1 text-yellow-400" />
-                    <div className="text-xs opacity-70">XP Points</div>
-                    <div className="font-bold">{userDetails.user?.xpPoints}</div>
-                  </div>
-                  <div className="bg-white/10 p-2 rounded-lg text-center">
-                    <CheckCircle2 className="size-4 mx-auto mb-1 text-green-400" />
-                    <div className="text-xs opacity-70">Level</div>
-                    <div className="font-bold">{userDetails.user?.level}</div>
-                  </div>
-                </div>
-              </div>
-
-              <Tabs defaultValue="overview" className="p-6">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="overview">Progress Overview</TabsTrigger>
-                  <TabsTrigger value="tasks">Task History</TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="overview" className="space-y-4 pt-4">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Completion Rate</span>
-                      <span className="font-bold">{userDetails.summary?.percentage}%</span>
-                    </div>
-                    <Progress value={userDetails.summary?.percentage} className="h-2" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 pt-2">
-                    <div className="border rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground uppercase">Completed</p>
-                      <p className="text-2xl font-bold text-green-600">{userDetails.summary?.completed}</p>
-                    </div>
-                    <div className="border rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground uppercase">Pending</p>
-                      <p className="text-2xl font-bold text-yellow-600">{userDetails.summary?.pending}</p>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="tasks" className="pt-4 max-h-64 overflow-y-auto">
-                  <div className="space-y-2">
-                    {userDetails.pendingTasks?.map((t, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 border rounded text-sm hover:bg-accent/50">
-                        <div className="flex-1">
-                          <span className="flex items-center gap-2"><Clock className="size-3 text-yellow-500" /> <span className="font-medium">{t.task?.title}</span></span>
-                          <p className="text-xs text-muted-foreground mt-1">{t.task?.description}</p>
-                        </div>
-                        <Badge variant="secondary" className="flex-shrink-0 ml-2">Pending</Badge>
-                      </div>
-                    ))}
-                    {userDetails.completedTasks?.map((t, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 border rounded text-sm bg-green-50/50 hover:bg-green-100/50">
-                        <div className="flex-1">
-                          <span className="flex items-center gap-2"><CheckCircle2 className="size-3 text-green-500" /> <span className="font-medium">{t.task?.title}</span></span>
-                          <p className="text-xs text-muted-foreground mt-1">{t.task?.description}</p>
-                        </div>
-                        <Badge className="bg-green-500 flex-shrink-0 ml-2">Done</Badge>
-                      </div>
-                    ))}
-                    {!userDetails.pendingTasks?.length && !userDetails.completedTasks?.length && (
-                      <p className="text-center text-sm text-muted-foreground py-8">No tasks assigned yet</p>
-                    )}
-                  </div>
-                </TabsContent>
-              </Tabs>
-              <div className="p-4 border-t bg-muted/30 flex justify-end">
-                <Button variant="outline" onClick={() => setIsDetailsModalOpen(false)}>Close Profile</Button>
-              </div>
-            </div>
-          )}
+          <DialogTitle className="p-4 text-lg font-bold">
+            User Profile
+          </DialogTitle>
+          <UserCard
+            userDetails={userDetails}
+            loading={detailsLoading}
+            onClose={() => setIsDetailsModalOpen(false)}
+          />
         </DialogContent>
       </Dialog>
+
+
 
       {/* DELETE ALERT */}
       <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>

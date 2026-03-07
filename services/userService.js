@@ -19,16 +19,23 @@ export const getUserById = async (id) => {
 };
 
 // GET /users/search?q= -> searchUsers(query, page)
-export const searchUsers = async (query, page = 1) => {
+export const searchUsers = async (query, page = 1, limit = 30) => {
   const response = await api.get('/users/search', {
-    params: { query: query, page },
+    params: { query: query, page, limit },
   });
   return response.data;
 };
 
+// GET /users with dynamic filters -> getFilteredUsers(params)
+export const getFilteredUsers = async (params = {}) => {
+  // params can include: page, grade
+  const response = await api.get('/users', { params });
+  return response.data;
+};
+
 // GET /users/by-goal/:goalId -> getUsersByGoal(goalId, page)
-export const getUsersByGoal = async (goalId, page = 1) => {
-  const response = await api.get(`/users/by-goal/${goalId}`, { params: { page } });
+export const getUsersByGoal = async (goalId, page = 1, limit = 50) => {
+  const response = await api.get(`/users/by-goal/${goalId}`, { params: { page, limit } });
   return response.data;
 };
 

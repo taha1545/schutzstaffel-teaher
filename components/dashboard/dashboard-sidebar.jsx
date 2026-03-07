@@ -52,8 +52,6 @@ const navItems = [
   { title: "Users", href: "/users", icon: Users },
   { title: "Ranks", href: "/ranks", icon: Trophy },
   { title: "Badges", href: "/badges", icon: BadgeCheck },
-  { title: "Contact", href: "/contact", icon: Contact },
-  { title: "Notes", href: "/notes", icon: Notebook },
   { title: "Settings", href: "/settings", icon: Settings },
 ]
 
@@ -96,19 +94,9 @@ export function DashboardSidebar() {
         <div className="flex items-center gap-2">
           <Link href="/dashboard" className="flex items-center">
             <span className="relative grid size-10 place-items-center">
-              <Logo size={35}  />
+              <Logo size={35} />
             </span>
           </Link>
-          {!isCollapsed && (
-            <Link href="/notifications" className="relative">
-              <Button variant="ghost" size="icon" className=" h-9 w-9 rounded-full hover:bg-sidebar-accent">
-                <Bell className="size-5 text-primary " />
-                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">
-                  3
-                </span>
-              </Button>
-            </Link>
-          )}
         </div>
 
         <motion.div
@@ -121,16 +109,6 @@ export function DashboardSidebar() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35 }}
         >
-          {isCollapsed && (
-            <Link href="/notifications" className="relative">
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-sidebar-accent">
-                <Bell className="size-5 text-primary" />
-                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">
-                  3
-                </span>
-              </Button>
-            </Link>
-          )}
           <SidebarTrigger />
         </motion.div>
       </SidebarHeader>
